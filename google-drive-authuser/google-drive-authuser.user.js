@@ -1,8 +1,10 @@
 // ==UserScript==
 // @name         Google Drive Authuser Redirector
+// @name:tr      Google Drive Authuser Yönlendirici
 // @namespace    https://github.com/moetwa/userscripts
 // @version      1.0
 // @description  Forces Google Drive file links to open with the selected account index.
+// @description:tr Google Drive bağlantılarının seçilen hesap dizini ile açılmasını sağlar.
 // @author       moetwa
 // @match        *://*/*
 // @run-at       document-start
@@ -10,7 +12,6 @@
 // @grant        GM_getValue
 // @grant        GM_addStyle
 // @license      MIT
-// ==/UserScript==
 
 (function() {
     'use strict';
