@@ -18,3 +18,4 @@ My collection of scripts for web automation.
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
