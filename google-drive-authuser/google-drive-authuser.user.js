@@ -12,6 +12,7 @@
 // @grant        GM_getValue
 // @grant        GM_addStyle
 // @license      MIT
+// ==/UserScript==
 
 (function() {
     'use strict';
