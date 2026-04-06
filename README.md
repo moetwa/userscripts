@@ -6,7 +6,7 @@ My collection of scripts for web automation.
 
 | Script Name | Description | Version | Install |
 | :--- | :--- | :---: | :---: |
-| **Google Drive Authuser Redirector** | Forces Google Drive file links to open with a selected account index. Includes a CSP-safe UI panel to select the default account dynamically. | `1.0` | [Install](https://raw.githubusercontent.com/moetwa/userscripts/main/google-drive-authuser/google-drive-authuser.user.js) |
+| **Google Drive Authuser Redirector** | Forces Google Drive file links to open with a selected account index. Includes a CSP-safe UI panel to select the default account dynamically. | `1.0` | [Install](https://github.com/moetwa/userscripts/raw/refs/heads/master/google-drive-authuser/google-drive-authuser.user.js) |
 
 ## How to Install
 
