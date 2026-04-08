@@ -2,7 +2,7 @@
 // @name         Google Drive Authuser Redirector
 // @name:tr      Google Drive Authuser Yönlendirici
 // @namespace    https://github.com/moetwa/userscripts
-// @version      1.0
+// @version      1.0.1
 // @description  Forces Google Drive file links to open with the selected account index.
 // @description:tr Google Drive bağlantılarının seçilen hesap dizini ile açılmasını sağlar.
 // @author       moetwa
@@ -17,21 +17,28 @@
 (function() {
     'use strict';
 
-    // load saved auth index (default 0)
-    const savedAuthUser = GM_getValue('defaultAuthUser', '0');
     const currentHost = window.location.hostname;
     const currentPath = window.location.pathname;
 
+    // load saved auth index dynamically
+    // always fetch the freshest setting directly from db to avoid stale tab issues
+    function getAuthUser() {
+        return GM_getValue('defaultAuthUser', '0');
+    }
+
     // Early redirect
-    // runs before DOM loads to avoid UI flashes and CSP blocks
-    if (currentHost === 'drive.google.com' && currentPath.includes('/file/d/')) {
+    // catches direct url pastes and google's server-side access denied redirects
+    const isDriveFilePage = currentPath.includes('/file/d/') || currentPath.includes('/drivesharing/');
+
+    if (currentHost === 'drive.google.com' && isDriveFilePage) {
         const currentUrl = new URL(window.location.href);
         const currentAuthUser = currentUrl.searchParams.get('authuser');
+        const targetAuth = getAuthUser();
 
         // bounce to the correct account immediately
-        if (currentAuthUser !== savedAuthUser) {
+        if (currentAuthUser !== targetAuth) {
             currentUrl.searchParams.set('pli', '1');
-            currentUrl.searchParams.set('authuser', savedAuthUser);
+            currentUrl.searchParams.set('authuser', targetAuth);
 
             // use replace() so we don't trap the user in a back-button loop
             window.location.replace(currentUrl.toString());
@@ -42,41 +49,52 @@
     // External Link Interceptor
     // intercept clicks on external sites. doing this inside drive breaks their SPA routing.
     if (currentHost !== 'drive.google.com') {
-        const targetPattern = 'drive.google.com/file/d/';
+        const targetPattern = 'drive.google.com/';
 
-        const processExternalLinks = () => {
-            const links = document.querySelectorAll(`a[href*="${targetPattern}"]`);
-            links.forEach(link => {
+        // function to modify links with the absolute latest auth value
+        const updateLinkHref = (link) => {
+            if (link.href.includes('/file/d/') || link.href.includes('id=')) {
                 try {
+                    const targetAuth = getAuthUser();
                     let url = new URL(link.href);
-                    if (url.searchParams.get('authuser') !== savedAuthUser) {
+                    if (url.searchParams.get('authuser') !== targetAuth) {
                         url.searchParams.set('pli', '1');
-                        url.searchParams.set('authuser', savedAuthUser);
+                        url.searchParams.set('authuser', targetAuth);
                         link.href = url.toString();
                     }
                 } catch (e) {
-                    // silently ignore malformed hrefs
+                    // sssshh!
                 }
-            });
+            }
+        };
+
+        // exact-millisecond interception
+        // fires right before browser navigation (covers clicks and middle clicks)
+        const interactionHandler = (event) => {
+            const link = event.target.closest('a');
+            if (link && link.href && link.href.includes(targetPattern)) {
+                updateLinkHref(link);
+            }
+        };
+
+        document.addEventListener('click', interactionHandler, true);
+        document.addEventListener('auxclick', interactionHandler, true);
+
+        // modify links for right click copying
+        const scanDOM = () => {
+            document.querySelectorAll(`a[href*="${targetPattern}"]`).forEach(updateLinkHref);
         };
 
         // wait for DOM before parsing links
         document.addEventListener('DOMContentLoaded', () => {
-            processExternalLinks();
+            scanDOM();
 
-            // watch for dynamically loaded links (e.g., infinite scrolling, react/vue apps)
-            const observer = new MutationObserver(() => {
-                processExternalLinks();
-            });
-
-            observer.observe(document.documentElement, {
-                childList: true,
-                subtree: true
-            });
+            // disabled MutationObserver here to save cpu on all web pages
+            // click interception handles dynamic links anyway.
         });
     }
 
-    //Settings UI
+    // Settings UI
     if (currentHost === 'drive.google.com') {
         document.addEventListener('DOMContentLoaded', () => {
             injectSettingsPanel();
@@ -112,6 +130,8 @@
         header.textContent = 'Select Default Account';
         content.appendChild(header);
 
+        const currentSavedAuth = getAuthUser();
+
         // generate radio inputs for standard account indexes (0-4)
         for (let i = 0; i <= 4; i++) {
             const group = document.createElement('div');
@@ -123,7 +143,7 @@
             radioInput.name = 'authuser_index';
             radioInput.value = i.toString();
 
-            if (parseInt(savedAuthUser) === i) radioInput.checked = true;
+            if (parseInt(currentSavedAuth) === i) radioInput.checked = true;
 
             const labelText = document.createTextNode(' Account Index ' + i);
 
@@ -150,9 +170,14 @@
         saveBtn.addEventListener('click', () => {
             const selectedRadio = document.querySelector('input[name="authuser_index"]:checked');
             if (selectedRadio) {
-                GM_setValue('defaultAuthUser', selectedRadio.value);
-                // reloading triggers the early redirect block instantly
-                window.location.reload();
+                const targetValue = selectedRadio.value;
+                GM_setValue('defaultAuthUser', targetValue);
+
+                // instantly force the current tab to navigate to the new account
+                const currentUrl = new URL(window.location.href);
+                currentUrl.searchParams.set('pli', '1');
+                currentUrl.searchParams.set('authuser', targetValue);
+                window.location.replace(currentUrl.toString());
             }
         });
     }
